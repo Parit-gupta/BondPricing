@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # YUBI High-Precision Bond Pricing Engine
 
 Assignment solution for Problem 1: deterministic fixed-income valuation with term-sheet conventions, risk metrics, yield-curve valuation, credit-spread scenarios, and demand elasticity.
