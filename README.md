@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # YUBI High-Precision Bond Pricing Engine
 
 Assignment solution for Problem 1: deterministic fixed-income valuation with term-sheet conventions, risk metrics, yield-curve valuation, credit-spread scenarios, and demand elasticity.
@@ -82,3 +83,6 @@ docs/DEFENSE.md        architecture diagram, trade-offs, and 8 constraint drills
 requirements.lock.txt  hash-locked Linux dependencies for Docker (--require-hashes)
 data/                  local SQLite storage
 ```
+=======
+# BondPricing
+>>>>>>> origin/main
