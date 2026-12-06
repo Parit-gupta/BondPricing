@@ -4,42 +4,42 @@
 **Candidate Name:** Parit Gupta  
 **Institution & Roll Identifier:** Vellore Institute of Technology | 23BAI1240  
 **GitHub Repository Link:** https://github.com/Parit-gupta/BondPricing.git  
-**Target Commit Hash:** 21a0764c6793b2857dcb6877379c4536e775cba0
+**Target Commit Hash:** 6bdf078fdc23008dde8008ac0253f5a18c2c91c2
 
 ## 1. Problem Definition
 
-This system prices deterministic fixed-rate bonds from contractual terms, settlement date, yield assumptions, and day-count conventions. It preserves financial invariants under edge cases and exposes reproducible APIs for valuation, risk, curve/scenario analysis, demand estimation, and portfolio persistence.
+This system deterministically prices fixed-rate bullet bonds from contractual term sheets, settlement dates, flat yields or zero curves, and day-count conventions. It guarantees financial invariants under extreme edge cases and exposes reproducible APIs for valuation, risk sensitivity, scenario shocks, demand elasticity, and portfolio persistence.
 
 ## 2. Solution Approach with Use Case
 
-Step-by-step analyst flow: (1) submit bond terms (`BondInput`) and market yield, curve, or shock vector; (2) engine validates dates/bounds, generates coupon schedules (EOM + `SHORT_FINAL`/`LONG_FINAL` stubs), and computes dirty/clean price, accrued interest, or YTM; (3) risk endpoints return duration, convexity, and DV01, while demand endpoints estimate $Q = Q_0(P/P_0)^{-e}$ from clean price; (4) optional portfolio endpoints persist JSON definitions in SQLite. Trade-off: deterministic per-bond `Decimal` discounting was chosen over vectorized approximations to guarantee exact cash-flow auditability and reference parity.
+Setup and end-to-end execution require only Docker and GNU `make`: running `make run` builds the hash-locked Python 3.13 container and runs `scripts/demo.py` offline (`--network=none`) across fixed conventions, stub bonds, 5 seeded out-of-sample bonds, round-trip YTM checks, DV01 bump-and-reprice, demand, curve scenarios, invariants, and a 96-bond benchmark in `0.87s` runtime. Analyst workflow: (1) send `BondInput` plus yield, zero curve, or bps shock list to `/api/v1/bonds/*`; (2) engine validates inputs, generates schedules (EOM + `SHORT_FINAL`/`LONG_FINAL`), and outputs dirty/clean price, accrued interest, YTM, or risk metrics; (3) `/valuation-demand` anchors $Q = Q_0 (P / P_0)^{-e}$ to `cleanPrice`; (4) `/api/v1/portfolio/bonds` stores/lists/deletes saved bonds in SQLite. Trade-off: `Decimal` cash-flow iteration was chosen over vectorized floats for auditable precision and reference parity.
 
 ## 3. User Interface Design
 
-The delivery exposes `/` and interactive OpenAPI documentation at `/docs`, with `camelCase` JSON payloads and CORS configured for a React client.
+Run `docker run -p 8000:8000 yubi-bond-pricing-engine:local` and open `/docs` (Swagger UI) to search/test all 14 endpoints, or inspect `/` and `/api/v1/health`. Key endpoints: `/api/v1/bonds/{price,ytm,valuation,cash-flows}` (valuation), `/api/v1/bonds/{risk,curve-valuation,scenarios}` (risk), `/api/v1/bonds/{demand,valuation-demand}` (demand), and `/api/v1/portfolio/bonds` (CRUD). Payloads use `camelCase` JSON with CORS enabled for React clients.
 
 ## 4. System Architecture & Technical Approach
 
-`src/app/pricing.py` owns schedules, discounting, accrued interest, and safeguarded Newton/bisection YTM. `day_count.py` implements `ACT_360`, `ACT_365`, `ACT_365F`, `ACT_ACT`, `THIRTY_360`, and `THIRTY_E_360` (unadjusted dates; business-day holiday calendars are an explicit scope boundary). `analytics.py` implements duration, convexity, central/forward DV01, and zero-curve pricing with no-arbitrage discount factors $(1 + r)^{-t}$ and implied effective YTM. `main.py` hosts FastAPI endpoints and shares schedules per request. `Decimal` (`prec=20`, `ROUND_HALF_EVEN`) protects monetary accumulation while `float` supports fractional powers.
+`src/app/schemas.py` enforces Pydantic v2 bounds and chronological dates at ingress. `day_count.py` implements unadjusted `ACT_360`, `ACT_365`, `ACT_365F`, `ACT_ACT` (leap-year split), `THIRTY_360`, and `THIRTY_E_360` (holiday calendars are an explicit scope boundary). `pricing.py` builds schedules, accumulates prices in `Decimal` (`prec=20`, `ROUND_HALF_EVEN`) while using `float` for fractional powers `(1 + y)^(-t)`, solves YTM via safeguarded Newton-Raphson + bisection (`1e-13` tolerance), and models demand. `analytics.py` computes Macaulay/modified duration, convexity, central/forward DV01, and piecewise-linear zero-curve pricing with no-arbitrage discount factors $(1+r)^{-t}$ and implied effective YTM. `main.py` reuses generated schedules per request.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-Invalid dates, non-positive face values, coupon rates outside `[0,1]`, non-finite or `<= -1` yields/spreads, unsorted/duplicate curves, and zero/negative demand prices are rejected via Pydantic (`422`) or `ValueError` (`400`). Clean + accrued equals dirty within rounding scale; coupon-date accrued interest is zero; discount factors stay in `(0,1]` for non-negative rates; multi-process and 1/4/16-thread execution produces byte-identical JSON.
+Invalid dates, non-positive face values, coupon rates outside `[0,1]`, `NaN`/`inf` or `<= -1` yields/spreads, unsorted curves, and non-positive demand prices fail fast with HTTP `422` or `400` (`OverflowError` caught as `ValueError`). Verified invariants: `clean + accrued == dirty`; coupon-date accrued is `0`; `0 < df <= 1` for non-negative rates; YTM round-trip residual `<= 1e-10`; multi-process and 1/4/16-thread calls yield byte-identical JSON. Suite (`97` tests) achieves `95.38%` total branch coverage (`pricing.py`: `92.59%`, `analytics.py`: `95.35%`) and QuantLib `1.44` differential parity.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-Measured on Windows (Python 3.13.3, `benchmarks/benchmark.py`, 5 warm-ups, 30 repetitions, quarterly `ACT_365F` bond):
+Windows Python 3.13.3 (`benchmarks/benchmark.py`, 5 warm-ups, 30 repetitions, quarterly `ACT_365F` bond):
 
-- `1Y_price`: p50 `7.62 us`, p95 `11.25 us`, p99 `13.86 us`, CI95 `+/- 0.78 us`, `121,248 ops/s`, peak `0.85 KiB` (vs naive baseline p50 `27.73 us`)
-- `10Y_price`: p50 `69.71 us`, p99 `96.19 us`, `14,172 ops/s` (vs naive `161.35 us`); `10Y_ytm`: p50 `428.62 us`, p99 `564.28 us`
-- `30Y_price`: p50 `223.94 us`, p99 `258.53 us`, `4,508 ops/s` (vs naive `409.31 us`); `30Y_ytm`: p50 `1218.47 us`, p99 `1492.62 us`
-- Batches (`1Y_price`): `1k` in `7.18 ms` p50, `100k` in `1480.82 ms` p50 (`49,078 ops/s`)
-- 96-bond market-tick reprice: p50 `57.69 ms`, deterministic=True
+- `1Y_price`: p50 `7.15 us`, p95 `11.32 us`, p99 `12.79 us`, `121,348 ops/s`, `0.85 KiB` (vs naive p50 `17.84 us`)
+- `10Y_price`: p50 `64.33 us`, p99 `74.03 us`, `15,589 ops/s` (vs naive `164.14 us`); `10Y_ytm`: p50 `413.88 us`
+- `30Y_price`: p50 `226.78 us`, p99 `318.98 us`, `4,258 ops/s` (vs naive `497.01 us`); `30Y_ytm`: p50 `1361.96 us`
+- Batches (`1Y_price`): `1k` in `10.75 ms` p50, `100k` in `1342.87 ms` p50 (`74,617 ops/s`)
+- 96-bond tick reprice: p50 `17.14 ms` (`15.17 ms` in Linux Docker `make run`), `deterministic=True`
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-Single-bond cash-flow iteration is `O(n)` in payments and keeps `Decimal` precision auditable. At 10x scale, NumPy vectorization, curve caching, worker queues, and PostgreSQL replace per-request loops and SQLite.
+Single-bond cash-flow loops are `O(n)` in coupon count, trading microsecond loop overhead for exact `Decimal` auditability and schedule reuse. At 10x throughput, NumPy matrix discounting for batch repricing, per-tick zero-curve caching, async worker queues, and PostgreSQL replace per-request loops and SQLite without changing domain contracts.
 
 ## 8. AI Assistance Audit Log
 
-Codex and Antigravity assisted with scaffolding, tests, and evaluation gates. Early FastAPI 0.165.1 telemetry failed with OpenTelemetry and was pinned to 0.115.12. Review also caught inverted `discount_factors` (`(1+r)^t` instead of `(1+r)^-t`), an unweighted mean `effective_yield`, and `OverflowError` on extreme demand exponents—all fixed and covered by regression tests.
+Codex and Antigravity assisted with scaffolding, tests, and evaluation scripts. Early FastAPI `0.165.1` telemetry failed with OpenTelemetry and was pinned to `0.115.12`. Testing also uncovered inverted `discount_factors` (`(1+r)^t` instead of `(1+r)^(-t)`), unweighted mean `effective_yield`, and `OverflowError` on extreme demand exponents—all fixed and covered by regression tests (`100.00 / 100.00` in `scorecard.json`).
