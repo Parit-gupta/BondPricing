@@ -1,0 +1,17 @@
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.json
+coverage.xml
+*.py[cod]
+*.db
+data/*.db
+backend/
+tmp/
+.env
+scorecard.json
+*.pdf

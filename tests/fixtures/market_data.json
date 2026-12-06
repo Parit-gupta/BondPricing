@@ -1,0 +1,61 @@
+{
+  "reference_annual_act365": {
+    "bond": {
+      "faceValue": "100",
+      "couponRate": "0.05",
+      "issueDate": "2023-01-01",
+      "maturityDate": "2024-01-01",
+      "settlementDate": "2023-04-01",
+      "frequency": "ANNUAL",
+      "dayCountConvention": "ACT_365"
+    },
+    "marketYield": 0.05,
+    "expected": {
+      "dirtyPrice": "101.210311",
+      "accruedInterest": "1.232877",
+      "cleanPrice": "99.977434"
+    }
+  },
+  "par_bond_on_coupon_date": {
+    "bond": {
+      "faceValue": "1000",
+      "couponRate": "0.06",
+      "issueDate": "2023-01-01",
+      "maturityDate": "2028-01-01",
+      "settlementDate": "2023-01-01",
+      "frequency": "ANNUAL",
+      "dayCountConvention": "THIRTY_360"
+    },
+    "marketYield": 0.06,
+    "expected": {
+      "dirtyPrice": "1000.000000",
+      "accruedInterest": "0.000000",
+      "cleanPrice": "1000.000000"
+    }
+  },
+  "zero_coupon_closed_form": {
+    "bond": {
+      "faceValue": "1000",
+      "couponRate": "0",
+      "issueDate": "2023-01-01",
+      "maturityDate": "2026-01-01",
+      "settlementDate": "2023-01-01",
+      "frequency": "ANNUAL",
+      "dayCountConvention": "ACT_365F"
+    },
+    "marketYield": 0.07
+  },
+  "sample_zero_curve": [
+    {"maturityYears": 0.5, "zeroRate": 0.032},
+    {"maturityYears": 1.0, "zeroRate": 0.035},
+    {"maturityYears": 2.0, "zeroRate": 0.039},
+    {"maturityYears": 5.0, "zeroRate": 0.044},
+    {"maturityYears": 10.0, "zeroRate": 0.048}
+  ],
+  "demand_baseline": {
+    "referenceDemand": "1000",
+    "referencePrice": "100",
+    "currentPrice": "105",
+    "elasticity": "1.2"
+  }
+}
