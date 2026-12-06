@@ -1,15 +1,18 @@
 ifeq ($(OS),Windows_NT)
-DEMO_PYTHON ?= py
 PYTHON := venv\Scripts\python.exe
 else
-DEMO_PYTHON ?= python3
 PYTHON := venv/bin/python
 endif
 
-.PHONY: demo evaluate stability test test-full lint typecheck benchmark docker-build
+IMAGE := yubi-bond-pricing-engine:local
 
-demo:
-	$(DEMO_PYTHON) scripts/demo.py
+.PHONY: run demo evaluate stability test test-full lint typecheck benchmark docker-build
+
+run:
+	docker build -t $(IMAGE) .
+	docker run --rm --network=none $(IMAGE) python scripts/demo.py
+
+demo: run
 
 evaluate:
 	$(PYTHON) scripts/evaluate.py
@@ -33,4 +36,4 @@ benchmark:
 	$(PYTHON) benchmarks/benchmark.py
 
 docker-build:
-	docker build -t yubi-bond-pricing-engine:local .
+	docker build -t $(IMAGE) .

@@ -1,27 +1,34 @@
-<<<<<<< HEAD
 # YUBI High-Precision Bond Pricing Engine
 
-Assignment solution for Problem 1: deterministic fixed-income valuation with term-sheet conventions, risk metrics, yield-curve valuation, credit-spread scenarios, and demand elasticity.
+Assignment solution for **Problem 1 - High-Precision Bond Pricing Engine**: deterministic fixed-income valuation with term-sheet conventions, risk metrics, zero-curve valuation, parallel credit/rate scenario shocks, demand elasticity, and SQLite portfolio persistence.
 
-## One-command execution (Primary Demo)
+## One-Command End-to-End Run
 
-Prerequisites (no pre-created `venv` or manual variable overrides required on a fresh clone):
-- Docker Desktop (or Docker daemon) running (runs the actual Python 3.13 application container)
+Prerequisites (no local `venv`, host Python dependencies, or manual variable overrides required on a fresh clone):
+- Docker Desktop / Docker Engine running
 - GNU `make`
-- Host Python (`py` on Windows, `python3` on Linux/macOS; only launches the standard-library `scripts/demo.py` script, with `DEMO_PYTHON=...` available as an optional override)
 
-Run the end-to-end demo (`make demo`), which builds the hash-locked container, starts the API, submits sample fixtures from `tests/fixtures/market_data.json` to `/api/v1/bonds/valuation`, `/api/v1/bonds/risk`, and `/api/v1/bonds/curve-valuation`, prints live JSON results, and cleans up within 3 minutes:
+Run the single automated end-to-end command (works identically on Linux, macOS, and Windows, offline once built, and completes within 3 minutes):
 
-```powershell
-make demo
+```bash
+make run
 ```
 
-Clean-room manual Docker commands:
+(`make demo` is kept as an alias for `make run`.) It builds the hash-locked `python:3.13-slim` image and runs [scripts/demo.py](scripts/demo.py) inside an isolated `--network=none` container, printing:
+1. Multi-convention valuations (`ACT_365`, `THIRTY_360`, `ACT_ACT`, `THIRTY_E_360`), a `LONG_FINAL` stub bond, and 5 seeded out-of-sample random bonds
+2. `price -> yield -> price` round-trip error verification
+3. Duration, convexity, and central DV01 vs. bump-and-reprice comparison
+4. Constant-elasticity demand $Q = Q_0 (P / P_0)^{-e}$ with stated clean-price anchor assumptions
+5. Zero-curve valuation (`(1 + r)^(-t)` discount factors + implied effective YTM) and parallel scenario shocks
+6. Core invariants (par bond = face value, monotonicity, multi-thread determinism, FastAPI endpoint checks)
+7. 96-bond market-tick reprice latency (`p50`, `p99`, bonds/sec) and `ALL CHECKS PASSED`
 
-```powershell
+## Running the Live API Server (Docker)
+
+```bash
 docker build --no-cache -t yubi-bond-pricing-engine:local .
 docker run --rm -d -p 8000:8000 --name yubi-bond-api yubi-bond-pricing-engine:local
-curl.exe http://127.0.0.1:8000/api/v1/health
+curl http://127.0.0.1:8000/api/v1/health
 docker rm -f yubi-bond-api
 ```
 
@@ -34,7 +41,7 @@ python -m uvicorn app.main:app --app-dir src --reload --port 8000
 
 Endpoints: `/` (service summary), `/docs` (OpenAPI UI), `/api/v1/health`, `/api/v1/bonds/*`, `/api/v1/portfolio/bonds`.
 
-## Core capabilities & deliberate scope boundaries
+## Core Capabilities & Scope Boundaries
 
 - Fixed-rate bullet bonds with annual, semi-annual, and quarterly schedules, end-of-month preservation, and `SHORT_FINAL` / `LONG_FINAL` stubs.
 - Day-count conventions: `ACT_360`, `ACT_365`, `ACT_365F`, `ACT_ACT`, `THIRTY_360` (US), and `THIRTY_E_360` (European).
@@ -42,7 +49,7 @@ Endpoints: `/` (service summary), `/docs` (OpenAPI UI), `/api/v1/health`, `/api/
 - Dirty price, clean price, accrued interest, safeguarded Newton/bisection YTM, Macaulay/modified duration, convexity, DV01, zero-curve interpolation, credit spread, parallel bps shocks, and constant-elasticity demand `Q = Q0 * (P/P0)^(-e)`.
 - SQLite-backed saved-bond portfolio CRUD.
 
-## Automated evaluation, stability & verification gates
+## Automated Evaluation, Stability & Verification Gates
 
 Full weighted scorecard (`35 / 25 / 20 / 20`, writes `scorecard.json`):
 
@@ -57,19 +64,6 @@ make stability
 make test-full
 ```
 
-Individual gates:
-
-```powershell
-.\venv\Scripts\python.exe -m pytest -q --cov=src/app --cov-branch
-.\venv\Scripts\python.exe -m ruff check src tests scripts benchmarks
-.\venv\Scripts\python.exe -m mypy src
-.\venv\Scripts\python.exe scripts\check_structure.py
-.\venv\Scripts\python.exe scripts\check_dependencies.py
-.\venv\Scripts\python.exe scripts\check_hardcoding.py
-.\venv\Scripts\python.exe scripts\check_submission.py
-.\venv\Scripts\python.exe benchmarks\benchmark.py
-```
-
 Note on mutation testing: `mutmut` requires POSIX `fork()`/`resource` and is not supported natively on Windows; directional perturbation tests live in [test_quantlib_and_properties.py](tests/test_quantlib_and_properties.py).
 
 ## Layout
@@ -77,12 +71,9 @@ Note on mutation testing: `mutmut` requires POSIX `fork()`/`resource` and is not
 ```text
 src/app/               modular FastAPI pricing, analytics, and SQLite code
 tests/                 unit, Java-parity, QuantLib, Hypothesis, and determinism tests
-scripts/               demo, 10x stability, gates, and scorecard generator
+scripts/               container demo, 10x stability, gates, and scorecard generator
 benchmarks/            reproducible statistical benchmark runner and baseline.json
-docs/DEFENSE.md        architecture diagram, trade-offs, and 8 constraint drills
+docs/DEFENSE.md        architecture diagram, trade-offs, and 5-min defense walkthrough
 requirements.lock.txt  hash-locked Linux dependencies for Docker (--require-hashes)
 data/                  local SQLite storage
 ```
-=======
-# BondPricing
->>>>>>> origin/main

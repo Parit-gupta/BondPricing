@@ -67,10 +67,23 @@ Each financial responsibility sits behind a narrow, typed interface:
 
 ## 5. Branch Coverage Audit & Plan
 
-- **Enforcement threshold:** `pyproject.toml` enforces `85%` total branch coverage (`[tool.coverage.report] fail_under = 85`). Prior measured coverage in `scorecard.json` was `94.19%` total (`pricing.py`: `91.36%`, `analytics.py`: `89.53%`).
+- **Enforcement threshold:** `pyproject.toml` enforces `85%` total branch coverage (`[tool.coverage.report] fail_under = 85`). Measured coverage in `scorecard.json` is `95.38%` total (`pricing.py`: `92.59%`, `analytics.py`: `95.35%`).
 - **Meaningful boundary branches targeted by focused tests:**
   - `analytics.py`: invalid yield guard in `risk_metrics` (`line 14`), skipping past cash flows in `curve_price` when `settlementDate` follows earlier coupon dates (`line 56`), and multi-segment curve interpolation (`lines 73-74`).
   - `pricing.py`: `OverflowError` handling in `_present_value` for extreme yields (`lines 180-182`).
 - **Remaining defensive/unreachable branches (kept for safety, not artificially faked):**
   - `pricing.py`: `82->87` loop fallthrough (`next_coupon` is always in `flows`), `149-152` 100-iteration bisection non-convergence fallback, `163` post-`OverflowError` `isfinite` guard, and `184` post-`OverflowError` discount sanity guard.
   - `analytics.py`: `62` post-`pow` compounding sanity guard and `77` unsorted-curve fallback (blocked at ingress by `CurveValuationInput`).
+
+## 6. 5-Minute Live Defense Walkthrough
+
+1. **One price calculation by hand (60s):** Take `face=100`, `couponRate=0.05` (annual), `issue=2023-01-01`, `maturity=2025-01-01`, `settlement=2023-07-03` (`183/365` elapsed under `ACT_365`), `yield=0.06`:
+   - Remaining cash flows (including 2024 leap day under `ACT_365`, 548 days to maturity): `C1 = 5.0` at $t_1 = 182/365 \approx 0.498630$, `C2 = 105.0` at $t_2 = 548/365 \approx 1.501370$.
+   - Discount in `Decimal` via annual effective compounding $(1 + 0.06)^{-t}$: $PV_1 = 5 / 1.06^{0.498630} \approx 4.856817$, $PV_2 = 105 / 1.06^{1.501370} \approx 96.204599$ $\rightarrow$ `dirty_price = 101.061416`.
+   - Accrued interest $= 5 \times (183 / 365) = 2.506849$, so `clean_price = 101.061416 - 2.506849 = 98.554567`.
+2. **One invariant test that catches real bugs (90s):**
+   - **No-arbitrage discount factors + YTM round-trip:** `discount_factors` must lie strictly in `(0, 1]` for non-negative rates and decrease with maturity; concurrently, `calculate_dirty_price(flows, calculate_ytm(flows, P))` must match `P` within `1e-10` even for 3-day short stubs.
+   - **Real bug story (Section 8 Audit Log):** An earlier version of `curve_price` returned compounding factors $(1 + r)^t > 1$ instead of $(1 + r)^{-t}$, while `effective_yield` took an unweighted arithmetic mean of all curve knots (meaning unused 30Y knots warped a 5Y bond's yield). Invariant tests (`all(0 < df <= 1)` + outer-knot invariance + YTM parity) caught both immediately.
+3. **Modified constraint ("What if we change day-count conventions or add holiday calendars?") (90s):**
+   - **New day-count convention:** Localized strictly to `DayCountConvention` in `schemas.py` and one branch in `year_fraction()` inside `day_count.py`; schedules, YTM, DV01, and curve pricing require zero changes.
+   - **Business-day holiday calendars (`FOLLOWING`, `MODIFIED_FOLLOWING`, `PRECEDING`):** Add a pure `calendar.py` module + `BusinessDayConvention`/`Calendar` fields on `BondInput`, apply adjustment once inside `generate_cash_flows()` to payment dates (while keeping schedule EOM anchor generation separate from payment adjustment), and pass the matching `ql.Schedule` into our QuantLib parity suite.

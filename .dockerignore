@@ -3,8 +3,10 @@ venv/
 .ruff_cache/
 tmp/
 backend/
-tests/
-benchmarks/
+tests/*
+!tests/fixtures
+benchmarks/*
+!benchmarks/benchmark.py
 data/
 *.pyc
 __pycache__/

@@ -1,10 +1,10 @@
 # Problem 1 - High-Precision Bond Pricing Engine
 
 **Submission Header:** Problem 1 - High-Precision Bond Pricing Engine  
-**Candidate Name:** [Your Name]  
-**Institution & Roll Identifier:** [College | Roll Number]  
-**GitHub Repository Link:** [Repository URL]  
-**Target Commit Hash:** [Commit SHA]
+**Candidate Name:** Parit Gupta  
+**Institution & Roll Identifier:** Vellore Institute of Technology | 23BAI1240  
+**GitHub Repository Link:** https://github.com/Parit-gupta/BondPricing.git  
+**Target Commit Hash:** 341c5a9c048a96a0b46848341398846770bd420b
 
 ## 1. Problem Definition
 
